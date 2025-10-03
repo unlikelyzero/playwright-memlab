@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Testing App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button.danger {
+            background: #dc3545;
+        }
+        button.danger:hover {
+            background: #c82333;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            background: #e9ecef;
+            border-radius: 4px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+        .modal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 90%;
+        }
+        .close {
+            float: right;
+            font-size: 24px;
+            cursor: pointer;
+        }
+        #memory-stats {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Memory Testing Application</h1>
+        <p>This application is designed to test memory leak detection with MemLab and Playwright.</p>
+        
+        <div class="status">
+            <h3>Application Status</h3>
+            <div id="status">Ready</div>
+        </div>
+        
+        <div id="memory-stats">
+            <h4>Memory Statistics</h4>
+            <div id="memory-info">Click "Update Memory Stats" to see current memory usage</div>
+        </div>
+        
+        <h3>Memory Testing Controls</h3>
+        
+        <div>
+            <button id="create-objects-button">Create Objects</button>
+            <button id="create-listeners-button">Create Event Listeners</button>
+            <button id="create-timers-button">Create Timers</button>
+            <button id="create-dom-nodes-button">Create DOM Nodes</button>
+        </div>
+        
+        <div>
+            <button id="cleanup-objects-button" class="danger">Cleanup Objects</button>
+            <button id="cleanup-listeners-button" class="danger">Cleanup Listeners</button>
+            <button id="cleanup-timers-button" class="danger">Cleanup Timers</button>
+            <button id="cleanup-dom-nodes-button" class="danger">Cleanup DOM Nodes</button>
+        </div>
+        
+        <div>
+            <button id="load-data-button">Load Data</button>
+            <button id="clear-data-button" class="danger">Clear Data</button>
+            <button id="start-animation-button">Start Animation</button>
+            <button id="stop-animation-button">Stop Animation</button>
+        </div>
+        
+        <div>
+            <button id="open-modal-button">Open Modal</button>
+            <button id="close-modal-button">Close Modal</button>
+        </div>
+        
+        <div>
+            <button id="update-memory-stats-button">Update Memory Stats</button>
+            <button id="force-gc-button">Force Garbage Collection</button>
+        </div>
+        
+        <div>
+            <button id="memory-intensive-button">Memory Intensive Operation</button>
+            <button id="reset-state-button">Reset State</button>
+        </div>
+        
+        <div id="data-container">
+            <h3>Data Container</h3>
+            <div id="data-content">No data loaded</div>
+        </div>
+        
+        <div id="animation-container">
+            <h3>Animation Container</h3>
+            <div id="animation-box" style="width: 100px; height: 100px; background: #007bff; margin: 10px 0;"></div>
+        </div>
+    </div>
+    
+    <!-- Modal -->
+    <div id="test-modal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Test Modal</h2>
+            <p>This is a test modal that can be opened and closed to test memory leaks.</p>
+            <button id="modal-action-button">Modal Action</button>
+        </div>
+    </div>
+    
+    <script>
+        // Global variables to track created objects
+        window.testObjects = [];
+        window.testListeners = [];
+        window.testTimers = [];
+        window.testDomNodes = [];
+        window.animationId = null;
+        window.largeData = null;
+        
+        // Status updates
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+        
+        // Memory statistics
+        function updateMemoryStats() {
+            const memoryInfo = document.getElementById('memory-info');
+            if (performance.memory) {
+                const used = Math.round(performance.memory.usedJSHeapSize / 1024 / 1024);
+                const total = Math.round(performance.memory.totalJSHeapSize / 1024 / 1024);
+                const limit = Math.round(performance.memory.jsHeapSizeLimit / 1024 / 1024);
+                memoryInfo.innerHTML = `
+                    Used: ${used} MB<br>
+                    Total: ${total} MB<br>
+                    Limit: ${limit} MB<br>
+                    Objects: ${window.testObjects.length}<br>
+                    Listeners: ${window.testListeners.length}<br>
+                    Timers: ${window.testTimers.length}<br>
+                    DOM Nodes: ${window.testDomNodes.length}
+                `;
+            } else {
+                memoryInfo.textContent = 'Memory API not available';
+            }
+        }
+        
+        // Object creation and cleanup
+        document.getElementById('create-objects-button').addEventListener('click', () => {
+            for (let i = 0; i < 100; i++) {
+                window.testObjects.push({
+                    id: i,
+                    data: new Array(100).fill(`object-${i}`),
+                    timestamp: Date.now()
+                });
+            }
+            updateStatus(`Created ${window.testObjects.length} objects`);
+            updateMemoryStats();
+        });
+        
+        document.getElementById('cleanup-objects-button').addEventListener('click', () => {
+            window.testObjects = [];
+            updateStatus('Objects cleaned up');
+            updateMemoryStats();
+        });
+        
+        // Event listener creation and cleanup
+        document.getElementById('create-listeners-button').addEventListener('click', () => {
+            for (let i = 0; i < 50; i++) {
+                const listener = () => console.log(`Listener ${i} triggered`);
+                window.testListeners.push(listener);
+                document.addEventListener(`test-event-${i}`, listener);
+            }
+            updateStatus(`Created ${window.testListeners.length} event listeners`);
+            updateMemoryStats();
+        });
+        
+        document.getElementById('cleanup-listeners-button').addEventListener('click', () => {
+            window.testListeners.forEach((listener, i) => {
+                document.removeEventListener(`test-event-${i}`, listener);
+            });
+            window.testListeners = [];
+            updateStatus('Event listeners cleaned up');
+            updateMemoryStats();
+        });
+        
+        // Timer creation and cleanup
+        document.getElementById('create-timers-button').addEventListener('click', () => {
+            for (let i = 0; i < 20; i++) {
+                const timerId = setTimeout(() => {
+                    console.log(`Timer ${i} executed`);
+                }, 1000);
+                window.testTimers.push(timerId);
+            }
+            updateStatus(`Created ${window.testTimers.length} timers`);
+            updateMemoryStats();
+        });
+        
+        document.getElementById('cleanup-timers-button').addEventListener('click', () => {
+            window.testTimers.forEach(timerId => clearTimeout(timerId));
+            window.testTimers = [];
+            updateStatus('Timers cleaned up');
+            updateMemoryStats();
+        });
+        
+        // DOM node creation and cleanup
+        document.getElementById('create-dom-nodes-button').addEventListener('click', () => {
+            for (let i = 0; i < 50; i++) {
+                const div = document.createElement('div');
+                div.textContent = `DOM Node ${i}`;
+                div.style.display = 'none'; // Hidden to simulate detached nodes
+                document.body.appendChild(div);
+                window.testDomNodes.push(div);
+            }
+            updateStatus(`Created ${window.testDomNodes.length} DOM nodes`);
+            updateMemoryStats();
+        });
+        
+        document.getElementById('cleanup-dom-nodes-button').addEventListener('click', () => {
+            window.testDomNodes.forEach(node => {
+                if (node.parentNode) {
+                    node.parentNode.removeChild(node);
+                }
+            });
+            window.testDomNodes = [];
+            updateStatus('DOM nodes cleaned up');
+            updateMemoryStats();
+        });
+        
+        // Data loading and clearing
+        document.getElementById('load-data-button').addEventListener('click', () => {
+            window.largeData = new Array(10000).fill(null).map((_, i) => ({
+                id: i,
+                name: `Item ${i}`,
+                data: new Array(100).fill(`data-${i}`)
+            }));
+            document.getElementById('data-content').textContent = `Loaded ${window.largeData.length} items`;
+            updateStatus('Data loaded');
+            updateMemoryStats();
+        });
+        
+        document.getElementById('clear-data-button').addEventListener('click', () => {
+            window.largeData = null;
+            document.getElementById('data-content').textContent = 'No data loaded';
+            updateStatus('Data cleared');
+            updateMemoryStats();
+        });
+        
+        // Animation controls
+        document.getElementById('start-animation-button').addEventListener('click', () => {
+            const box = document.getElementById('animation-box');
+            let position = 0;
+            const animate = () => {
+                position = (position + 2) % 200;
+                box.style.transform = `translateX(${position}px)`;
+                window.animationId = requestAnimationFrame(animate);
+            };
+            animate();
+            updateStatus('Animation started');
+        });
+        
+        document.getElementById('stop-animation-button').addEventListener('click', () => {
+            if (window.animationId) {
+                cancelAnimationFrame(window.animationId);
+                window.animationId = null;
+            }
+            updateStatus('Animation stopped');
+        });
+        
+        // Modal controls
+        document.getElementById('open-modal-button').addEventListener('click', () => {
+            document.getElementById('test-modal').style.display = 'block';
+            updateStatus('Modal opened');
+        });
+        
+        document.getElementById('close-modal-button').addEventListener('click', () => {
+            document.getElementById('test-modal').style.display = 'none';
+            updateStatus('Modal closed');
+        });
+        
+        // Modal close handlers
+        document.querySelector('.close').addEventListener('click', () => {
+            document.getElementById('test-modal').style.display = 'none';
+        });
+        
+        document.getElementById('test-modal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('test-modal')) {
+                document.getElementById('test-modal').style.display = 'none';
+            }
+        });
+        
+        // Memory intensive operation
+        document.getElementById('memory-intensive-button').addEventListener('click', () => {
+            // Create a large object that might cause memory issues
+            const largeObject = {};
+            for (let i = 0; i < 1000; i++) {
+                largeObject[`key${i}`] = new Array(1000).fill(`value-${i}`);
+            }
+            window.memoryIntensiveData = largeObject;
+            updateStatus('Memory intensive operation completed');
+            updateMemoryStats();
+        });
+        
+        // Reset state
+        document.getElementById('reset-state-button').addEventListener('click', () => {
+            // Clean up all created objects
+            window.testObjects = [];
+            window.testListeners.forEach((listener, i) => {
+                document.removeEventListener(`test-event-${i}`, listener);
+            });
+            window.testListeners = [];
+            window.testTimers.forEach(timerId => clearTimeout(timerId));
+            window.testTimers = [];
+            window.testDomNodes.forEach(node => {
+                if (node.parentNode) {
+                    node.parentNode.removeChild(node);
+                }
+            });
+            window.testDomNodes = [];
+            if (window.animationId) {
+                cancelAnimationFrame(window.animationId);
+                window.animationId = null;
+            }
+            window.largeData = null;
+            window.memoryIntensiveData = null;
+            document.getElementById('data-content').textContent = 'No data loaded';
+            document.getElementById('test-modal').style.display = 'none';
+            updateStatus('State reset');
+            updateMemoryStats();
+        });
+        
+        // Memory stats update
+        document.getElementById('update-memory-stats-button').addEventListener('click', () => {
+            updateMemoryStats();
+        });
+        
+        // Force garbage collection (if available)
+        document.getElementById('force-gc-button').addEventListener('click', () => {
+            if (window.gc) {
+                window.gc();
+                updateStatus('Garbage collection forced');
+            } else {
+                updateStatus('Garbage collection not available');
+            }
+            updateMemoryStats();
+        });
+        
+        // Modal action button
+        document.getElementById('modal-action-button').addEventListener('click', () => {
+            // Create some objects in the modal context
+            for (let i = 0; i < 10; i++) {
+                window.testObjects.push({
+                    id: `modal-${i}`,
+                    data: new Array(50).fill(`modal-data-${i}`)
+                });
+            }
+            updateStatus('Modal action completed');
+            updateMemoryStats();
+        });
+        
+        // Initialize
+        updateStatus('Application loaded');
+        updateMemoryStats();
+    </script>
+</body>
+</html>

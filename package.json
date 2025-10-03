@@ -1,0 +1,37 @@
+{
+  "name": "playwright-memlab",
+  "version": "1.0.0",
+  "description": "Example project demonstrating MemLab API integration with Playwright/test",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:leak-scenarios": "playwright test --project=chrome-memlab tests/leak-scenarios/",
+    "test:framework": "playwright test --project=chrome-memlab tests/framework/",
+    "test:functional": "playwright test --project=chromium tests/functional/",
+    "test:functional:allbrowsers": "playwright test tests/functional/",
+    "test:memlab": "playwright test --project=chrome-memlab",
+    "test:all": "playwright test",
+    "memlab:analyze": "memlab analyze",
+    "memlab:run": "memlab run",
+    "start": "http-server example-app -p 3000 -c-1",
+    "install:playwright": "playwright install",
+    "setup": "nvm use && npm install && playwright install",
+    "dev": "npm start",
+    "postinstall": "playwright install chromium"
+  },
+  "keywords": [
+    "playwright",
+    "memlab",
+    "memory-leak-detection",
+    "testing",
+    "javascript",
+    "e2e-testing"
+  ],
+  "author": "John Hill",
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.55.1",
+    "memlab": "^1.1.60",
+    "http-server": "^14.1.1"
+  }
+}
